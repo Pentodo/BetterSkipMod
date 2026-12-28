@@ -12,8 +12,10 @@ import os
 import shutil
 import struct
 import uuid
+import zipfile
 from pathlib import Path
 
+VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parent
 WORKSPACE = ROOT.parent
 SKIP_ORPHANAGE_SRC = WORKSPACE / "SkipOrphanageLMD_b2d11f78" / "SkipOrphanage" / "natives" / "stm"
@@ -911,6 +913,21 @@ def write_file(path: Path, data: bytes | str) -> None:
     print(f"Wrote {path.relative_to(ROOT)} ({len(data)} bytes)")
 
 
+def create_zip(zip_path: Path, folders: list[Path]) -> None:
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    skip_names = {".DS_Store", "Thumbs.db"}
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for folder in folders:
+            files = sorted(
+                p for p in folder.rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts and p.name not in skip_names
+            )
+            for f in files:
+                arcname = f"{folder.name}/{f.relative_to(folder).as_posix()}"
+                zf.write(f, arcname)
+    print(f"Zipped {zip_path.relative_to(ROOT)} ({zip_path.stat().st_size} bytes)")
+
+
 def main() -> None:
     # -------------------------------------------------------------------------
     # 1. Main Mod: Better Skip Mod
@@ -922,7 +939,7 @@ def main() -> None:
         m1 / "modinfo.ini",
         "\n".join([
             "name=Better Skip Mod",
-            "version=1.0.0",
+            f"version={VERSION}",
             "description=Skips opening cutscene + Grace's Wrenwood Hotel & Flashback intro cleanly (no map load, no trigger spam). Goes straight to Leon's street intro (Chap1_10) and transfers the 2 Antique Coins + 1 Green Herb from Wrenwood Hotel into Grace's Item Box.",
             "screenshot=image.png",
             "author=Matheus",
@@ -980,7 +997,7 @@ def main() -> None:
         m2 / "modinfo.ini",
         "\n".join([
             "name=Skip Leon Intro (Chap1_10)",
-            "version=1.0.0",
+            f"version={VERSION}",
             "description=Optional addon: also skips Leon's Wrenwood Street intro (Chap1_10) and jumps straight to Grace waking up in the Care Center (Chap3_01), preserving Leon's starting equipment plus the street collectibles (1x Green Herb, 10x Handgun Ammo, 1x Hand Grenade).",
             "author=Matheus",
             "AddonFor=Better Skip Mod",
@@ -1043,7 +1060,7 @@ def main() -> None:
         m3 / "modinfo.ini",
         "\n".join([
             "name=Skip Orphanage (FF_02)",
-            "version=1.0.0",
+            f"version={VERSION}",
             "description=Optional addon: skips Chloe's Orphanage flashback (FF_02) cleanly using the SkipOrphanage method without touching maingame.scn.21.",
             "author=Matheus / Kussy",
             "AddonFor=Better Skip Mod",
@@ -1054,6 +1071,17 @@ def main() -> None:
     src_orph = SKIP_ORPHANAGE_SRC / "leveldesign" / "chapter" / "ff_02" / "orphanage_skip.scn.21"
     write_file(m3 / "natives/stm/gameassets/content/maingame/scene/ff_02.scn.21", src_ff02.read_bytes())
     write_file(m3 / "natives/stm/leveldesign/chapter/ff_02/orphanage_skip.scn.21", src_orph.read_bytes())
+
+    # -------------------------------------------------------------------------
+    # 4. Nexus Mods / Fluffy Mod Manager zip packages
+    # -------------------------------------------------------------------------
+    dist_dir = ROOT / "dist"
+    if dist_dir.exists():
+        shutil.rmtree(dist_dir)
+    create_zip(dist_dir / f"Better Skip Mod-v{VERSION}.zip", [m1])
+    create_zip(dist_dir / f"Better Skip Mod - Skip Leon Intro-v{VERSION}.zip", [m2])
+    create_zip(dist_dir / f"Better Skip Mod - Skip Orphanage-v{VERSION}.zip", [m3])
+    create_zip(dist_dir / f"Better Skip Mod - All-in-One (Extract to Mods)-v{VERSION}.zip", [m1, m2, m3])
 
     print("\nBuild complete.")
 
