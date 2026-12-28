@@ -7,6 +7,7 @@ Produces 3 conflict-free Fluffy mod folders inside this directory:
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -20,17 +21,52 @@ HOMEPAGE = "https://www.nexusmods.com/games/residentevilrequiem/mods/3570"
 ROOT = Path(__file__).resolve().parent
 WORKSPACE = ROOT.parent
 SKIP_ORPHANAGE_SRC = WORKSPACE / "SkipOrphanageLMD_b2d11f78" / "SkipOrphanage" / "natives" / "stm"
-SCRATCH = Path(r"C:\Users\matheus\.gemini\antigravity\brain\eec7022c-1fac-4a31-8d11-ae1db765149f\scratch")
 
-SCHEMA_PATH = SCRATCH / "rszre9.json"
-with SCHEMA_PATH.open("r", encoding="utf-8") as _f:
-    SCHEMA = json.load(_f)
-
+SCHEMA: dict = {}
 TYPES_BY_NAME: dict[str, tuple[int, int, dict]] = {}
-for _h, _info in SCHEMA.items():
-    _n = _info.get("name")
-    if _n:
-        TYPES_BY_NAME[_n] = (int(_h, 16), int(_info["crc"], 16), _info)
+
+
+def init_schema(schema_path: Path) -> None:
+    if not schema_path.is_file():
+        raise FileNotFoundError(
+            f"RSZ schema file not found: {schema_path}\n"
+            "Pass --schema path/to/rszre9.json or set the RE9_SCHEMA_PATH environment variable."
+        )
+    global SCHEMA
+    with schema_path.open("r", encoding="utf-8") as f:
+        SCHEMA = json.load(f)
+    TYPES_BY_NAME.clear()
+    for h, info in SCHEMA.items():
+        name = info.get("name")
+        if name:
+            TYPES_BY_NAME[name] = (int(h, 16), int(info["crc"], 16), info)
+
+
+def load_orphanage_sources(skip_orphanage_arg: str | None, m3: Path) -> tuple[bytes, bytes]:
+    candidates = []
+    if skip_orphanage_arg:
+        candidates.append(Path(skip_orphanage_arg))
+    env_src = os.environ.get("SKIP_ORPHANAGE_SRC")
+    if env_src:
+        candidates.append(Path(env_src))
+    candidates.append(SKIP_ORPHANAGE_SRC)
+
+    for src_root in candidates:
+        ff02_path = src_root / "gameassets" / "content" / "maingame" / "scene" / "chap_orphanage_skip.scn.21"
+        orph_path = src_root / "leveldesign" / "chapter" / "ff_02" / "orphanage_skip.scn.21"
+        if ff02_path.is_file() and orph_path.is_file():
+            return ff02_path.read_bytes(), orph_path.read_bytes()
+
+    fallback_ff02 = m3 / "natives/stm/gameassets/content/maingame/scene/ff_02.scn.21"
+    fallback_orph = m3 / "natives/stm/leveldesign/chapter/ff_02/orphanage_skip.scn.21"
+    if fallback_ff02.is_file() and fallback_orph.is_file():
+        return fallback_ff02.read_bytes(), fallback_orph.read_bytes()
+
+    raise FileNotFoundError(
+        "SkipOrphanage source files not found.\n"
+        "Pass --skip-orphanage path/to/SkipOrphanage/natives/stm, set SKIP_ORPHANAGE_SRC, "
+        "or keep the existing files inside 'Better Skip Mod - Skip Orphanage'."
+    )
 
 
 def align_up(buf: bytearray, alignment: int) -> None:
@@ -496,9 +532,9 @@ def build_chapter_root_scn(
     level_folder: str,
     level_path: str,
     guid_tag: str,
+    template: bytes,
 ) -> bytes:
     """Clone the exact minimal structure of SkipOrphanage's chap_orphanage_skip.scn.21."""
-    template = (SKIP_ORPHANAGE_SRC / "gameassets" / "content" / "maingame" / "scene" / "chap_orphanage_skip.scn.21").read_bytes()
     # Extract the exact Floor_Collider component instance bytes from chap_orphanage_skip.scn.21
     # so physics collider parameters match Kussy's tested floor 100%.
     t_go_cnt, t_res_cnt, t_fold_cnt, t_pfb_cnt, t_ud_cnt = struct.unpack_from("<5I", template, 4)
@@ -930,6 +966,25 @@ def create_zip(zip_path: Path, folders: list[Path]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Build Better Skip Mod folders and Nexus Mods zip archive."
+    )
+    parser.add_argument(
+        "--schema",
+        default=os.environ.get("RE9_SCHEMA_PATH") or str(ROOT / "rszre9.json"),
+        help="Path to rszre9.json (defaults to RE9_SCHEMA_PATH env var or ./rszre9.json).",
+    )
+    parser.add_argument(
+        "--skip-orphanage",
+        default=None,
+        help="Optional path to SkipOrphanage natives/stm directory (defaults to SKIP_ORPHANAGE_SRC env var, workspace copy, or existing addon files).",
+    )
+    args = parser.parse_args()
+
+    init_schema(Path(args.schema))
+    m3 = ROOT / "Better Skip Mod - Skip Orphanage"
+    ff02_bytes, orph_bytes = load_orphanage_sources(args.skip_orphanage, m3)
+
     # -------------------------------------------------------------------------
     # 1. Main Mod: Better Skip Mod
     # -------------------------------------------------------------------------
@@ -956,6 +1011,7 @@ def main() -> None:
         level_folder="GraceIntroSkip_Level",
         level_path="leveldesign/chapter/chap1_01/grace_intro_skip_level.scn",
         guid_tag="grace_root",
+        template=ff02_bytes,
     )
     write_file(m1 / "natives/stm/gameassets/content/maingame/scene/chap1_00.scn.21", grace_root_scn)
     write_file(m1 / "natives/stm/gameassets/content/maingame/scene/chap1_01.scn.21", grace_root_scn)
@@ -1017,6 +1073,7 @@ def main() -> None:
             level_folder="LeonIntroSkip_Level",
             level_path="leveldesign/chapter/chap1_10/leon_intro_skip_level.scn",
             guid_tag="leon_root",
+            template=ff02_bytes,
         ),
     )
     leon_items_rel = "LevelDesign/Item/UserData/InventorySetupUserData/leon_intro_skip_items.user"
@@ -1056,7 +1113,6 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # 3. Optional Fluffy Addon 2: Skip Orphanage
     # -------------------------------------------------------------------------
-    m3 = ROOT / "Better Skip Mod - Skip Orphanage"
     if m3.exists():
         shutil.rmtree(m3)
     write_file(
@@ -1071,10 +1127,8 @@ def main() -> None:
             "",
         ]),
     )
-    src_ff02 = SKIP_ORPHANAGE_SRC / "gameassets" / "content" / "maingame" / "scene" / "chap_orphanage_skip.scn.21"
-    src_orph = SKIP_ORPHANAGE_SRC / "leveldesign" / "chapter" / "ff_02" / "orphanage_skip.scn.21"
-    write_file(m3 / "natives/stm/gameassets/content/maingame/scene/ff_02.scn.21", src_ff02.read_bytes())
-    write_file(m3 / "natives/stm/leveldesign/chapter/ff_02/orphanage_skip.scn.21", src_orph.read_bytes())
+    write_file(m3 / "natives/stm/gameassets/content/maingame/scene/ff_02.scn.21", ff02_bytes)
+    write_file(m3 / "natives/stm/leveldesign/chapter/ff_02/orphanage_skip.scn.21", orph_bytes)
 
     # -------------------------------------------------------------------------
     # 4. Nexus Mods / Fluffy Mod Manager zip package
