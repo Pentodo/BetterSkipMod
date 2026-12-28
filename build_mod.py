@@ -992,7 +992,6 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # 2. Optional Fluffy Addon 1: Skip Leon Intro
     # -------------------------------------------------------------------------
-    cover_img = (m1 / "image.png").read_bytes() if (m1 / "image.png").exists() else None
     m2 = ROOT / "Better Skip Mod - Skip Leon Intro"
     if m2.exists():
         shutil.rmtree(m2)
@@ -1002,15 +1001,12 @@ def main() -> None:
             "name=Skip Leon Intro",
             f"version={VERSION}",
             "description=Skips Leon's street intro and starts straight at Grace waking up in the Care Center. Keeps Leon's starting gear and adds the items from the street (1 Green Herb, 10 Handgun Ammo, and 1 Hand Grenade) to his inventory. Works with or without the main mod enabled.",
-            "screenshot=image.png",
             "author=Pentodo",
             f"homepage={HOMEPAGE}",
             "AddonFor=Better Skip Mod",
             "",
         ]),
     )
-    if cover_img is not None:
-        write_file(m2 / "image.png", cover_img)
     write_file(
         m2 / "natives/stm/gameassets/content/maingame/scene/chap1_10.scn.21",
         build_chapter_root_scn(
@@ -1069,15 +1065,12 @@ def main() -> None:
             "name=Skip Orphanage",
             f"version={VERSION}",
             "description=Skips Chloe's Orphanage flashback section. Works with or without the main mod enabled.",
-            "screenshot=image.png",
             "author=Pentodo / Kussy",
             f"homepage={HOMEPAGE}",
             "AddonFor=Better Skip Mod",
             "",
         ]),
     )
-    if cover_img is not None:
-        write_file(m3 / "image.png", cover_img)
     src_ff02 = SKIP_ORPHANAGE_SRC / "gameassets" / "content" / "maingame" / "scene" / "chap_orphanage_skip.scn.21"
     src_orph = SKIP_ORPHANAGE_SRC / "leveldesign" / "chapter" / "ff_02" / "orphanage_skip.scn.21"
     write_file(m3 / "natives/stm/gameassets/content/maingame/scene/ff_02.scn.21", src_ff02.read_bytes())
