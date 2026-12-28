@@ -916,14 +916,15 @@ def main() -> None:
     # 1. Main Mod: Better Skip Mod
     # -------------------------------------------------------------------------
     m1 = ROOT / "Better Skip Mod"
-    if m1.exists():
-        shutil.rmtree(m1)
+    if (m1 / "natives").exists():
+        shutil.rmtree(m1 / "natives")
     write_file(
         m1 / "modinfo.ini",
         "\n".join([
             "name=Better Skip Mod",
             "version=1.0.0",
             "description=Skips opening cutscene + Grace's Wrenwood Hotel & Flashback intro cleanly (no map load, no trigger spam). Goes straight to Leon's street intro (Chap1_10) and transfers the 2 Antique Coins + 1 Green Herb from Wrenwood Hotel into Grace's Item Box.",
+            "screenshot=image.png",
             "author=Matheus",
             "",
         ]),
