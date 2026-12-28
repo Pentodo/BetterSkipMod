@@ -1073,15 +1073,12 @@ def main() -> None:
     write_file(m3 / "natives/stm/leveldesign/chapter/ff_02/orphanage_skip.scn.21", src_orph.read_bytes())
 
     # -------------------------------------------------------------------------
-    # 4. Nexus Mods / Fluffy Mod Manager zip packages
+    # 4. Nexus Mods / Fluffy Mod Manager zip package
     # -------------------------------------------------------------------------
     dist_dir = ROOT / "dist"
     if dist_dir.exists():
         shutil.rmtree(dist_dir)
-    create_zip(dist_dir / f"Better Skip Mod-v{VERSION}.zip", [m1])
-    create_zip(dist_dir / f"Better Skip Mod - Skip Leon Intro-v{VERSION}.zip", [m2])
-    create_zip(dist_dir / f"Better Skip Mod - Skip Orphanage-v{VERSION}.zip", [m3])
-    create_zip(dist_dir / f"Better Skip Mod - All-in-One (Extract to Mods)-v{VERSION}.zip", [m1, m2, m3])
+    create_zip(dist_dir / f"Better Skip Mod-v{VERSION}.zip", [m1, m2, m3])
 
     print("\nBuild complete.")
 
