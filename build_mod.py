@@ -940,9 +940,9 @@ def main() -> None:
         "\n".join([
             "name=Better Skip Mod",
             f"version={VERSION}",
-            "description=Skips opening cutscene + Grace's Wrenwood Hotel & Flashback intro cleanly (no map load, no trigger spam). Goes straight to Leon's street intro (Chap1_10) and transfers the 2 Antique Coins + 1 Green Herb from Wrenwood Hotel into Grace's Item Box.",
+            "description=Skips the opening cutscene and Grace's Wrenwood Hotel intro, starting straight at Leon's street section. The 2 Antique Coins and 1 Green Herb from the hotel are added to Grace's Item Box.",
             "screenshot=image.png",
-            "author=Matheus",
+            "author=Pentodo",
             "",
         ]),
     )
@@ -996,10 +996,10 @@ def main() -> None:
     write_file(
         m2 / "modinfo.ini",
         "\n".join([
-            "name=Skip Leon Intro (Chap1_10)",
+            "name=Skip Leon Intro",
             f"version={VERSION}",
-            "description=Optional addon: also skips Leon's Wrenwood Street intro (Chap1_10) and jumps straight to Grace waking up in the Care Center (Chap3_01), preserving Leon's starting equipment plus the street collectibles (1x Green Herb, 10x Handgun Ammo, 1x Hand Grenade).",
-            "author=Matheus",
+            "description=Also skips Leon's street intro and starts straight at Grace waking up in the Care Center. Keeps Leon's starting gear and adds the items from the street (1 Green Herb, 10 Handgun Ammo, and 1 Hand Grenade) to his inventory.",
+            "author=Pentodo",
             "AddonFor=Better Skip Mod",
             "",
         ]),
@@ -1059,10 +1059,10 @@ def main() -> None:
     write_file(
         m3 / "modinfo.ini",
         "\n".join([
-            "name=Skip Orphanage (FF_02)",
+            "name=Skip Orphanage",
             f"version={VERSION}",
-            "description=Optional addon: skips Chloe's Orphanage flashback (FF_02) cleanly using the SkipOrphanage method without touching maingame.scn.21.",
-            "author=Matheus / Kussy",
+            "description=Skips Chloe's Orphanage flashback section.",
+            "author=Pentodo / Kussy",
             "AddonFor=Better Skip Mod",
             "",
         ]),
