@@ -1,9 +1,9 @@
-"""Build RE9 Clean Skip Fluffy Mod Manager suite using the SkipOrphanage chapter-scene-replacement method.
+"""Build Better Skip Mod Fluffy Mod Manager suite using the SkipOrphanage chapter-scene-replacement method.
 
 Produces 3 conflict-free Fluffy mod folders inside this directory:
-  1. RE9 Clean Skip - Grace Intro                  (main mod: skips Chap1_00 + Chap1_01 -> Chap1_10, grants 1x Green Herb + 2x Antique Coins)
-  2. RE9 Clean Skip - Optional Skip Leon Intro     (Fluffy AddonFor main mod: skips Chap1_10 -> Chap3_01, preserves Leon's starting gear)
-  3. RE9 Clean Skip - Optional Skip Orphanage      (Fluffy AddonFor main mod: skips FF_02 using Kussy's SkipOrphanage files, no maingame.scn.21 edit)
+  1. Better Skip Mod                       (main mod: skips Chap1_00 + Chap1_01 -> Chap1_10, grants 1x Green Herb + 2x Antique Coins)
+  2. Better Skip Mod - Skip Leon Intro     (Fluffy AddonFor main mod: skips Chap1_10 -> Chap3_01, preserves Leon's starting gear + street collectibles)
+  3. Better Skip Mod - Skip Orphanage      (Fluffy AddonFor main mod: skips FF_02 using Kussy's SkipOrphanage files, no maingame.scn.21 edit)
 """
 from __future__ import annotations
 
@@ -913,15 +913,15 @@ def write_file(path: Path, data: bytes | str) -> None:
 
 def main() -> None:
     # -------------------------------------------------------------------------
-    # 1. Main Mod: RE9 Clean Skip - Grace Intro
+    # 1. Main Mod: Better Skip Mod
     # -------------------------------------------------------------------------
-    m1 = ROOT / "RE9 Clean Skip - Grace Intro"
+    m1 = ROOT / "Better Skip Mod"
     if m1.exists():
         shutil.rmtree(m1)
     write_file(
         m1 / "modinfo.ini",
         "\n".join([
-            "name=RE9 Clean Skip - Grace Intro",
+            "name=Better Skip Mod",
             "version=1.0.0",
             "description=Skips opening cutscene + Grace's Wrenwood Hotel & Flashback intro cleanly (no map load, no trigger spam). Goes straight to Leon's street intro (Chap1_10) and transfers the 2 Antique Coins + 1 Green Herb from Wrenwood Hotel into Grace's Item Box.",
             "author=Matheus",
@@ -972,7 +972,7 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # 2. Optional Fluffy Addon 1: Skip Leon Intro (Chap1_10)
     # -------------------------------------------------------------------------
-    m2 = ROOT / "RE9 Clean Skip - Optional Skip Leon Intro"
+    m2 = ROOT / "Better Skip Mod - Skip Leon Intro"
     if m2.exists():
         shutil.rmtree(m2)
     write_file(
@@ -982,7 +982,7 @@ def main() -> None:
             "version=1.0.0",
             "description=Optional addon: also skips Leon's Wrenwood Street intro (Chap1_10) and jumps straight to Grace waking up in the Care Center (Chap3_01), preserving Leon's starting equipment plus the street collectibles (1x Green Herb, 10x Handgun Ammo, 1x Hand Grenade).",
             "author=Matheus",
-            "AddonFor=RE9 Clean Skip - Grace Intro",
+            "AddonFor=Better Skip Mod",
             "",
         ]),
     )
@@ -1035,7 +1035,7 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # 3. Optional Fluffy Addon 2: Skip Orphanage (FF_02)
     # -------------------------------------------------------------------------
-    m3 = ROOT / "RE9 Clean Skip - Optional Skip Orphanage"
+    m3 = ROOT / "Better Skip Mod - Skip Orphanage"
     if m3.exists():
         shutil.rmtree(m3)
     write_file(
@@ -1045,7 +1045,7 @@ def main() -> None:
             "version=1.0.0",
             "description=Optional addon: skips Chloe's Orphanage flashback (FF_02) cleanly using the SkipOrphanage method without touching maingame.scn.21.",
             "author=Matheus / Kussy",
-            "AddonFor=RE9 Clean Skip - Grace Intro",
+            "AddonFor=Better Skip Mod",
             "",
         ]),
     )
