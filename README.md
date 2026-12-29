@@ -29,7 +29,7 @@ python build_mod.py --schema path/to/rszre9.json
 
 You can also set the `RE9_SCHEMA_PATH` environment variable (or place `rszre9.json` in the repo root, which is gitignored) and optionally pass `--skip-orphanage path/to/SkipOrphanage/natives/stm` (or set `SKIP_ORPHANAGE_SRC`; otherwise the existing files inside `Better Skip Mod - Skip Orphanage` are reused).
 
-The build outputs the mod folders and a single archive at `dist/Better Skip Mod-v1.0.0.zip`.
+The build outputs the mod folders and a single archive at `dist/Better Skip Mod-v1.0.1.zip`.
 
 ## Credits
 

@@ -16,7 +16,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 HOMEPAGE = "https://www.nexusmods.com/games/residentevilrequiem/mods/3570"
 CATEGORY = "!Other > RE Framework"
 ROOT = Path(__file__).resolve().parent
