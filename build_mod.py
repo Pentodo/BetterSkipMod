@@ -18,6 +18,7 @@ from pathlib import Path
 
 VERSION = "1.0.0"
 HOMEPAGE = "https://www.nexusmods.com/games/residentevilrequiem/mods/3570"
+CATEGORY = "!Other > RE Framework"
 ROOT = Path(__file__).resolve().parent
 WORKSPACE = ROOT.parent
 SKIP_ORPHANAGE_SRC = WORKSPACE / "SkipOrphanageLMD_b2d11f78" / "SkipOrphanage" / "natives" / "stm"
@@ -1000,6 +1001,7 @@ def main() -> None:
             "screenshot=image.png",
             "author=Pentodo",
             f"homepage={HOMEPAGE}",
+            f"category={CATEGORY}",
             "",
         ]),
     )
@@ -1059,6 +1061,7 @@ def main() -> None:
             "description=Skips Leon's street intro and starts straight at Grace waking up in the Care Center. Keeps Leon's starting gear and adds the items from the street (1 Green Herb, 10 Handgun Ammo, and 1 Hand Grenade) to his inventory. Works with or without the main mod enabled.",
             "author=Pentodo",
             f"homepage={HOMEPAGE}",
+            f"category={CATEGORY}",
             "AddonFor=Better Skip Mod",
             "",
         ]),
@@ -1123,6 +1126,7 @@ def main() -> None:
             "description=Skips Chloe's Orphanage flashback section. Works with or without the main mod enabled.",
             "author=Pentodo / Kussy",
             f"homepage={HOMEPAGE}",
+            f"category={CATEGORY}",
             "AddonFor=Better Skip Mod",
             "",
         ]),
