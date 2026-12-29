@@ -727,7 +727,7 @@ def build_level_scn(
     rsz.add_object_ref(c_comp)
 
     # Folder[0]: LevelFlow
-    lf_oid = add_folder(rsz, levelflow_folder, levelflow_path, startup=False)
+    lf_oid = add_folder(rsz, levelflow_folder, levelflow_path, startup=True)
 
     return build_scn(
         game_objects=[
@@ -751,7 +751,7 @@ def build_level_scn(
 
 def build_levelflow_scn(main_folder_name: str, main_scene_path: str) -> bytes:
     rsz = RSZBuilder()
-    f0 = add_folder(rsz, main_folder_name, main_scene_path, startup=False)
+    f0 = add_folder(rsz, main_folder_name, main_scene_path, startup=True)
     return build_scn(
         game_objects=[],
         folders=[(f0, -1)],
@@ -799,7 +799,7 @@ def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str
         "Enabled": True,
         "Trees": [m_core],
         "UserVariables": "",
-        "ExecLine": 0,
+        "ExecLine": 1,
         "ExecGroup": 0,
         "PuppetMode": False,
         "PuppetKeepActivation": False,
@@ -811,13 +811,13 @@ def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str
     rsz.add_object_ref(m_bt)
 
     # Folder[0]: Chap3_06_Main_0
-    f0_oid = add_folder(rsz, "Chap3_06_Main_0", "", startup=False)
+    f0_oid = add_folder(rsz, "Chap3_06_Main_0", "", startup=True)
 
     # GO[1]: Simple_Wait_Progress (child of Chap3_06_Main_0)
     w_go = rsz.add_instance("via.GameObject", {
         "Name": "Simple_Wait_Progress",
         "Tag": "Level",
-        "UpdateSelf": True,
+        "UpdateSelf": False,
         "DrawSelf": True,
         "TimeScale": -1.0,
     })
@@ -840,7 +840,7 @@ def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str
         "Enabled": True,
         "Trees": [w_core],
         "UserVariables": "",
-        "ExecLine": 0,
+        "ExecLine": 1,
         "ExecGroup": 0,
         "PuppetMode": False,
         "PuppetKeepActivation": False,
@@ -871,13 +871,13 @@ def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str
     rsz.add_object_ref(w_pparam)
 
     # Folder[1]: Chap3_06_Main_100
-    f1_oid = add_folder(rsz, "Chap3_06_Main_100", "", startup=False)
+    f1_oid = add_folder(rsz, "Chap3_06_Main_100", "", startup=True)
 
     # GO[2]: Simple_GameJump (child of Chap3_06_Main_100)
     j_go = rsz.add_instance("via.GameObject", {
         "Name": "Simple_GameJump",
         "Tag": "Level",
-        "UpdateSelf": True,
+        "UpdateSelf": False,
         "DrawSelf": True,
         "TimeScale": -1.0,
     })
@@ -1038,7 +1038,7 @@ def main() -> None:
     write_file(
         m1 / "natives/stm/leveldesign/chapter/chap1_01/grace_intro_skip_levelflow.scn.21",
         build_levelflow_scn(
-            main_folder_name="GraceIntroSkip_Main",
+            main_folder_name="Chap3_06_Main",
             main_scene_path="leveldesign/chapter/chap1_01/grace_intro_skip_main.scn",
         ),
     )
@@ -1104,7 +1104,7 @@ def main() -> None:
     write_file(
         m2 / "natives/stm/leveldesign/chapter/chap1_10/leon_intro_skip_levelflow.scn.21",
         build_levelflow_scn(
-            main_folder_name="LeonIntroSkip_Main",
+            main_folder_name="Chap3_06_Main",
             main_scene_path="leveldesign/chapter/chap1_10/leon_intro_skip_main.scn",
         ),
     )
