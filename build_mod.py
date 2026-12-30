@@ -70,6 +70,26 @@ def load_orphanage_sources(skip_orphanage_arg: str | None, m3: Path) -> tuple[by
     )
 
 
+def load_chap1_10_main_source(chap1_10_main_arg: str | None, m2: Path) -> bytes:
+    candidates: list[Path] = []
+    if chap1_10_main_arg:
+        candidates.append(Path(chap1_10_main_arg))
+    env_src = os.environ.get("CHAP1_10_MAIN_SRC")
+    if env_src:
+        candidates.append(Path(env_src))
+    candidates.append(m2 / "natives/stm/leveldesign/chapter/chap1_10/levelflow/scene/chap1_10_main.scn.21")
+
+    for path in candidates:
+        if path.is_file():
+            return path.read_bytes()
+
+    raise FileNotFoundError(
+        "chap1_10_main.scn.21 source file not found.\n"
+        "Pass --chap1-10-main path/to/chap1_10_main.scn.21, set CHAP1_10_MAIN_SRC, "
+        "or keep the existing file inside 'Better Skip Mod - Skip Leon Intro'."
+    )
+
+
 def align_up(buf: bytearray, alignment: int) -> None:
     rem = len(buf) % alignment
     if rem:
@@ -177,6 +197,21 @@ class RSZBuilder:
             self._w_position(*val)
         elif ftype == "Int2":
             self._w_int2(*val)
+        elif ftype == "AABB":
+            self._w_align(16)
+            raw = bytes(val)
+            assert len(raw) == 32
+            self.data.extend(raw)
+        elif ftype == "OBB":
+            self._w_align(16)
+            raw = bytes(val)
+            assert len(raw) == 80
+            self.data.extend(raw)
+        elif ftype == "Mat4":
+            self._w_align(16)
+            raw = bytes(val)
+            assert len(raw) == 64
+            self.data.extend(raw)
         else:
             raise ValueError(f"Unsupported RSZ field type: {ftype} (align={falign})")
 
@@ -493,32 +528,6 @@ def build_leon_items_user() -> bytes:
         "_HandItems": hand_items,
         "_Equipments": [eq_primary, eq_secondary],
         "_Shortcuts": [sc_down, sc_right],
-        "_Attachments": [],
-    })
-    rsz.add_object_ref(root)
-    return build_usr(rsz)
-
-
-def build_leon_items_lmdf_user() -> bytes:
-    """Vanilla Chap1_10_LMDF_InventorySetupUserData.user.3 + the 3 Chap1_10 Main Campaign collectibles."""
-    rsz = RSZBuilder()
-    hand_items = [
-        _add_inventory_item(rsz, "it99_06_001", stock=1, slot_has_value=True, slot_pos=(0, 0)),
-        _add_inventory_item(rsz, "it10_20_001", stock=1, loading_count=300, is_loadable=True, slot_has_value=True, slot_pos=(1, 0)),
-        _add_inventory_item(rsz, "it10_00_006", stock=1, loading_count=9, is_loadable=True, slot_has_value=True, slot_pos=(4, 0)),
-        _add_inventory_item(rsz, "it99_05_001", stock=1),
-    ]
-    hand_items.extend(_add_leon_street_collectibles(rsz))
-
-    eq_primary = rsz.add_instance("app.InventorySetupUserData.EquipmentData", {"_EquipSlot": "Primary", "_ItemIndex": 2})
-    eq_secondary = rsz.add_instance("app.InventorySetupUserData.EquipmentData", {"_EquipSlot": "Secondary", "_ItemIndex": 1})
-    sc_right = rsz.add_instance("app.InventorySetupUserData.ShortcutData", {"_UseEmptySlot": False, "_ShortcutSlot": "Equip_Right", "_ItemIndex": 2})
-
-    root = rsz.add_instance("app.InventorySetupUserData", {
-        "_Moneys": 0,
-        "_HandItems": hand_items,
-        "_Equipments": [eq_primary, eq_secondary],
-        "_Shortcuts": [sc_right],
         "_Attachments": [],
     })
     rsz.add_object_ref(root)
@@ -1305,6 +1314,361 @@ def build_chap3_06_compat_main_scn() -> bytes:
     )
 
 
+def build_leon_skip_main_scn(src_scn: bytes, wait_seconds: float = 0.25) -> bytes:
+    """Build Chap1_10_Main.scn.21 that skips Main Campaign states 0 -> 20 -> lp110_000
+    while preserving states 400..700 verbatim so Leon Must Die (SubGame1/LMode) is untouched.
+    """
+    go_cnt, res_cnt, fold_cnt, pfb_cnt, ud_cnt = struct.unpack_from("<5I", src_scn, 4)
+    fold_off, res_off, pfb_off, ud_off, rsz_off = struct.unpack_from("<5Q", src_scn, 24)
+
+    def read_wstr_at(off: int) -> str:
+        end = src_scn.find(b"\x00\x00", off)
+        if (end - off) % 2:
+            end += 1
+        return src_scn[off:end].decode("utf-16-le")
+
+    src_prefabs = [read_wstr_at(struct.unpack_from("<Q", src_scn, pfb_off + i * 8)[0]) for i in range(pfb_cnt)]
+    src_gos = [
+        (src_scn[64 + i * 32 : 64 + i * 32 + 16], *struct.unpack_from("<4i", src_scn, 64 + i * 32 + 16))
+        for i in range(go_cnt)
+    ]
+    src_folds = [struct.unpack_from("<ii", src_scn, fold_off + i * 8) for i in range(fold_cnt)]
+
+    rmag, ver, oc, ic, ruc, _ = struct.unpack_from("<4s5I", src_scn, rsz_off)
+    assert rmag == b"RSZ\x00" and ver == 16
+    ioff, doff, uoff = struct.unpack_from("<3Q", src_scn, rsz_off + 24)
+    src_objs = struct.unpack_from(f"<{oc}I", src_scn, rsz_off + 48)
+    src_rud = {struct.unpack_from("<IIQ", src_scn, rsz_off + uoff + i * 16)[0] for i in range(ruc)}
+    src_data = src_scn[rsz_off + doff:]
+
+    def read_scalar(pos: int, ft: str):
+        if ft == "Bool":
+            return src_data[pos] != 0, pos + 1
+        if ft in ("U8", "S8"):
+            return src_data[pos], pos + 1
+        if ft == "U16":
+            pos = _align_pos(pos, 2)
+            return struct.unpack_from("<H", src_data, pos)[0], pos + 2
+        if ft == "S16":
+            pos = _align_pos(pos, 2)
+            return struct.unpack_from("<h", src_data, pos)[0], pos + 2
+        if ft in ("S32", "Object", "UserData"):
+            pos = _align_pos(pos, 4)
+            return struct.unpack_from("<i", src_data, pos)[0], pos + 4
+        if ft in ("U32", "Color"):
+            pos = _align_pos(pos, 4)
+            return struct.unpack_from("<I", src_data, pos)[0], pos + 4
+        if ft == "F32":
+            pos = _align_pos(pos, 4)
+            return struct.unpack_from("<f", src_data, pos)[0], pos + 4
+        if ft == "S64":
+            pos = _align_pos(pos, 8)
+            return struct.unpack_from("<q", src_data, pos)[0], pos + 8
+        if ft == "U64":
+            pos = _align_pos(pos, 8)
+            return struct.unpack_from("<Q", src_data, pos)[0], pos + 8
+        if ft == "F64":
+            pos = _align_pos(pos, 8)
+            return struct.unpack_from("<d", src_data, pos)[0], pos + 8
+        if ft in ("String", "Resource"):
+            pos = _align_pos(pos, 4)
+            n = struct.unpack_from("<I", src_data, pos)[0]
+            pos += 4
+            return src_data[pos : pos + n * 2].decode("utf-16-le").rstrip("\x00"), pos + n * 2
+        if ft in ("Guid", "GameObjectRef"):
+            pos = _align_pos(pos, 8)
+            return src_data[pos : pos + 16], pos + 16
+        if ft in ("Vec3", "Quaternion", "Vec4"):
+            pos = _align_pos(pos, 16)
+            return struct.unpack_from("<4f", src_data, pos), pos + 16
+        if ft == "Position":
+            pos = _align_pos(pos, 8)
+            return struct.unpack_from("<3d", src_data, pos), pos + 24
+        if ft == "Int2":
+            pos = _align_pos(pos, 4)
+            return struct.unpack_from("<2i", src_data, pos), pos + 8
+        if ft == "AABB":
+            pos = _align_pos(pos, 16)
+            return src_data[pos : pos + 32], pos + 32
+        if ft == "OBB":
+            pos = _align_pos(pos, 16)
+            return src_data[pos : pos + 80], pos + 80
+        if ft == "Mat4":
+            pos = _align_pos(pos, 16)
+            return src_data[pos : pos + 64], pos + 64
+        raise ValueError(f"Unsupported RSZ field type in chap1_10_main parse: {ft}")
+
+    src_insts: dict[int, tuple[str, dict]] = {}
+    pos = 0
+    for i in range(1, ic):
+        if i in src_rud:
+            continue
+        th, _ = struct.unpack_from("<II", src_scn, rsz_off + ioff + i * 8)
+        info = SCHEMA[f"{th:x}"]
+        vals = {}
+        for f in info["fields"]:
+            ft = f["type"]
+            if f["array"]:
+                pos = _align_pos(pos, 4)
+                cnt = struct.unpack_from("<I", src_data, pos)[0]
+                pos += 4
+                arr = []
+                for _ in range(cnt):
+                    v, pos = read_scalar(pos, ft)
+                    arr.append(v)
+                vals[f["name"]] = arr
+            else:
+                v, pos = read_scalar(pos, ft)
+                vals[f["name"]] = v
+        src_insts[i] = (info["name"], vals)
+    assert pos == len(src_data), f"Cursor mismatch parsing chap1_10_main.scn.21: {pos} != {len(src_data)}"
+
+    # Collect target folders 400..700 in exact order
+    keep_names = ("Chap1_10_Main_400", "Chap1_10_Main_500", "Chap1_10_Main_600", "Chap1_10_Main_700")
+    keep_folds_by_name = {}
+    for oid, pid in src_folds:
+        inst_id = src_objs[oid]
+        tname, vals = src_insts[inst_id]
+        if tname == "via.Folder" and vals["Name"] in keep_names:
+            keep_folds_by_name[vals["Name"]] = (oid, pid, inst_id)
+    assert tuple(n for n in keep_names if n in keep_folds_by_name) == keep_names, (
+        f"Missing one of {keep_names} in source chap1_10_main.scn.21: {sorted(keep_folds_by_name)}"
+    )
+
+    fsm_main = "LevelDesign/Chapter/Chap1_10/LevelFlow/FSM/Chap1_10_Main.fsmv2"
+    fsm_wait = "GameAssets/LevelFlow/Template/FSM/Simple_Wait_Progress.fsmv2"
+    fsm_jump = "GameAssets/LevelFlow/Template/FSM/Simple_GameJump.fsmv2"
+
+    resources: list[str] = []
+    prefabs: list[str] = []
+
+    def add_res(path: str) -> None:
+        if path and path not in resources:
+            resources.append(path)
+
+    def add_pfb(path: str) -> int:
+        if path not in prefabs:
+            prefabs.append(path)
+        return prefabs.index(path)
+
+    add_res(fsm_main)
+    add_res(fsm_wait)
+    add_res(fsm_jump)
+
+    rsz = RSZBuilder()
+    game_objects: list[tuple[bytes, int, int, int, int]] = []
+    folders: list[tuple[int, int]] = []
+
+    # GO[0]: Chap1_10_Main (exact vanilla GUID and header)
+    m_guid, m_old_oid, m_old_pid, m_comp_cnt, m_old_pfb = src_gos[0]
+    m_pfb = add_pfb(src_prefabs[m_old_pfb])
+    m_go = rsz.add_instance("via.GameObject", {
+        "Name": "Chap1_10_Main",
+        "Tag": "",
+        "UpdateSelf": True,
+        "DrawSelf": True,
+        "TimeScale": -1.0,
+    })
+    m_tr = rsz.add_instance("via.Transform", default_transform_vals())
+    m_ctrl = rsz.add_instance("app.LevelFlowController", {
+        "Enabled": True,
+        "_IsOneSideLModeOnly": False,
+    })
+    m_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+        "Enabled": True,
+        "Resource": fsm_main,
+        "DynamicReference": False,
+        "ReferenceTreeReleaseTime": 0,
+        "DebugGuid": b"\x00" * 16,
+        "AttachedTool": False,
+        "OwnerExecLine": 0,
+    })
+    m_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+        "Enabled": True,
+        "Trees": [m_core],
+        "UserVariables": "",
+        "ExecLine": 1,
+        "ExecGroup": 0,
+        "PuppetMode": False,
+        "PuppetKeepActivation": False,
+        "DevelopOwnerGameObject": 0,
+    })
+    m_go_oid = rsz.add_object_ref(m_go)
+    rsz.add_object_ref(m_tr)
+    rsz.add_object_ref(m_ctrl)
+    rsz.add_object_ref(m_bt)
+    game_objects.append((m_guid, m_go_oid, m_old_pid, m_comp_cnt, m_pfb))
+
+    # FOLD[0]: Chap1_10_Main_0 -> Simple_Wait_Progress (Main Campaign only)
+    f0_oid = add_folder(rsz, "Chap1_10_Main_0", "", startup=True)
+    folders.append((f0_oid, -1))
+    w_pfb = add_pfb("GameAssets/LevelFlow/Template/Prefab/Simple_Wait_Progress.pfb")
+    w_go = rsz.add_instance("via.GameObject", {
+        "Name": "Simple_Wait_Progress",
+        "Tag": "Level",
+        "UpdateSelf": False,
+        "DrawSelf": True,
+        "TimeScale": -1.0,
+    })
+    w_tr = rsz.add_instance("via.Transform", default_transform_vals())
+    w_mo = rsz.add_instance("app.LevelFlowManagedObject", {
+        "Enabled": True,
+        "_LevelFlowEndType": 0,
+        "_EndNo": 0,
+    })
+    w_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+        "Enabled": True,
+        "Resource": fsm_wait,
+        "DynamicReference": False,
+        "ReferenceTreeReleaseTime": 0,
+        "DebugGuid": b"\x00" * 16,
+        "AttachedTool": False,
+        "OwnerExecLine": 0,
+    })
+    w_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+        "Enabled": True,
+        "Trees": [w_core],
+        "UserVariables": "",
+        "ExecLine": 1,
+        "ExecGroup": 0,
+        "PuppetMode": False,
+        "PuppetKeepActivation": False,
+        "DevelopOwnerGameObject": 0,
+    })
+    w_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_WaitAction.WaitData", {
+        "_CountMode": 0,
+        "_WaitTime": wait_seconds,
+    })
+    w_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_WaitAction.LevelFlowWaitActionParam", {
+        "Enabled": True,
+        "_ParamArray": [w_data],
+    })
+    w_nh = rsz.add_instance("app.NameHash", {"_Hash": 0x81F16F39})
+    w_pdata = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ProgressAction.ProgressData", {
+        "_IsFlowSelf": True,
+        "_FlowNameHash": w_nh,
+    })
+    w_pparam = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ProgressAction.LevelFlowProgressActionParam", {
+        "Enabled": True,
+        "_ParamArray": [w_pdata],
+    })
+    w_go_oid = rsz.add_object_ref(w_go)
+    rsz.add_object_ref(w_tr)
+    rsz.add_object_ref(w_mo)
+    rsz.add_object_ref(w_bt)
+    rsz.add_object_ref(w_param)
+    rsz.add_object_ref(w_pparam)
+    game_objects.append((det_guid("leon_main.wait"), w_go_oid, f0_oid, 5, w_pfb))
+
+    # FOLD[1]: Chap1_10_Main_20 -> Simple_GameJump lp110_000 (Main Campaign only)
+    f1_oid = add_folder(rsz, "Chap1_10_Main_20", "", startup=True)
+    folders.append((f1_oid, -1))
+    j_pfb = add_pfb("GameAssets/LevelFlow/Template/Prefab/Simple_GameJump.pfb")
+    j_go = rsz.add_instance("via.GameObject", {
+        "Name": "Simple_GameJump",
+        "Tag": "Level",
+        "UpdateSelf": False,
+        "DrawSelf": True,
+        "TimeScale": -1.0,
+    })
+    j_tr = rsz.add_instance("via.Transform", default_transform_vals())
+    j_mo = rsz.add_instance("app.LevelFlowManagedObject", {
+        "Enabled": True,
+        "_LevelFlowEndType": 0,
+        "_EndNo": 0,
+    })
+    j_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+        "Enabled": True,
+        "Resource": fsm_jump,
+        "DynamicReference": False,
+        "ReferenceTreeReleaseTime": 0,
+        "DebugGuid": b"\x00" * 16,
+        "AttachedTool": False,
+        "OwnerExecLine": 0,
+    })
+    j_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+        "Enabled": True,
+        "Trees": [j_core],
+        "UserVariables": "",
+        "ExecLine": 0,
+        "ExecGroup": 0,
+        "PuppetMode": False,
+        "PuppetKeepActivation": False,
+        "DevelopOwnerGameObject": 0,
+    })
+    j_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameJumpAction.GameJumpData", {
+        "_LevelIDStr": "lp110_000",
+        "_IsOverride": False,
+        "_JumpName": "",
+    })
+    j_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameJumpAction.LevelFlowGameJumpActionParam", {
+        "Enabled": True,
+        "_ParamArray": [j_data],
+    })
+    j_go_oid = rsz.add_object_ref(j_go)
+    rsz.add_object_ref(j_tr)
+    rsz.add_object_ref(j_mo)
+    rsz.add_object_ref(j_bt)
+    rsz.add_object_ref(j_param)
+    game_objects.append((det_guid("leon_main.jump"), j_go_oid, f1_oid, 4, j_pfb))
+
+    # FOLD[2..5]: clone Chap1_10_Main_400..700 verbatim (used by Leon Must Die!)
+    inst_remap: dict[int, int] = {}
+
+    def clone_inst(old_iid: int) -> int:
+        if old_iid == 0:
+            return 0
+        if old_iid in inst_remap:
+            return inst_remap[old_iid]
+        assert old_iid not in src_rud, f"Unexpected UserData ref in Chap1_10_Main_400..700: inst {old_iid}"
+        tname, vals = src_insts[old_iid]
+        _, _, info = TYPES_BY_NAME[tname]
+        new_vals = {}
+        for f in info["fields"]:
+            fn, ft = f["name"], f["type"]
+            v = vals[fn]
+            if ft == "Object":
+                new_vals[fn] = [clone_inst(x) for x in v] if f["array"] else clone_inst(v)
+            elif ft == "Resource":
+                if f["array"]:
+                    for r in v:
+                        add_res(r)
+                else:
+                    add_res(v)
+                new_vals[fn] = v
+            else:
+                new_vals[fn] = v
+        new_iid = rsz.add_instance(tname, new_vals)
+        inst_remap[old_iid] = new_iid
+        return new_iid
+
+    for fname in keep_names:
+        old_f_oid, old_f_pid, old_f_iid = keep_folds_by_name[fname]
+        new_f_iid = clone_inst(old_f_iid)
+        new_f_oid = rsz.add_object_ref(new_f_iid)
+        folders.append((new_f_oid, old_f_pid))
+        for g_guid, g_old_oid, g_old_pid, g_comp_cnt, g_old_pfb in src_gos:
+            if g_old_pid != old_f_oid:
+                continue
+            new_pfb = add_pfb(src_prefabs[g_old_pfb])
+            new_go_oid = -1
+            for k in range(g_comp_cnt + 1):
+                new_iid = clone_inst(src_objs[g_old_oid + k])
+                new_oid = rsz.add_object_ref(new_iid)
+                if k == 0:
+                    new_go_oid = new_oid
+            game_objects.append((g_guid, new_go_oid, new_f_oid, g_comp_cnt, new_pfb))
+
+    return build_scn(
+        game_objects=game_objects,
+        folders=folders,
+        resources=resources,
+        prefabs=prefabs,
+        userdata_refs=[],
+        rsz=rsz,
+    )
+
+
 def write_file(path: Path, data: bytes | str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, str):
@@ -1343,10 +1707,17 @@ def main() -> None:
         default=None,
         help="Optional path to SkipOrphanage natives/stm directory (defaults to SKIP_ORPHANAGE_SRC env var, workspace copy, or existing addon files).",
     )
+    parser.add_argument(
+        "--chap1-10-main",
+        default=None,
+        help="Optional path to vanilla/existing chap1_10_main.scn.21 (defaults to CHAP1_10_MAIN_SRC env var or existing addon file).",
+    )
     args = parser.parse_args()
 
     init_schema(Path(args.schema))
+    m2 = ROOT / "Better Skip Mod - Skip Leon Intro"
     m3 = ROOT / "Better Skip Mod - Skip Orphanage"
+    chap1_10_main_src = load_chap1_10_main_source(args.chap1_10_main, m2)
     ff02_bytes, orph_bytes = load_orphanage_sources(args.skip_orphanage, m3)
 
     # -------------------------------------------------------------------------
@@ -1423,9 +1794,8 @@ def main() -> None:
     )
 
     # -------------------------------------------------------------------------
-    # 2. Optional Fluffy Addon 1: Skip Leon Intro
+    # 2. Optional Fluffy Addon 1: Skip Leon Intro (Main Campaign only; keeps Leon Must Die intact)
     # -------------------------------------------------------------------------
-    m2 = ROOT / "Better Skip Mod - Skip Leon Intro"
     if m2.exists():
         shutil.rmtree(m2)
     write_file(
@@ -1442,58 +1812,12 @@ def main() -> None:
         ]),
     )
     write_file(
-        m2 / "natives/stm/gameassets/content/maingame/scene/chap1_10.scn.21",
-        build_chapter_root_scn(
-            char_sys_folder="Chap4_00_CharacterSystem",
-            char_sys_path="GameAssets/Character/Scene/Chap4_00/Chap4_00_CharacterSystem.scn",
-            char_pool_folder="Chap4_00_CharacterPool",
-            char_pool_path="GameAssets/Character/Scene/Chap4_00/Chap4_00_CharacterPool.scn",
-            level_folder="LeonIntroSkip_Level",
-            level_path="leveldesign/chapter/chap1_10/leon_intro_skip_level.scn",
-            guid_tag="leon_root",
-            template=ff02_bytes,
-        ),
+        m2 / "natives/stm/leveldesign/chapter/chap1_10/levelflow/scene/chap1_10_main.scn.21",
+        build_leon_skip_main_scn(chap1_10_main_src, wait_seconds=0.25),
     )
-    leon_items_rel = "LevelDesign/Item/UserData/InventorySetupUserData/leon_intro_skip_items.user"
-    leon_items_lmdf_rel = "LevelDesign/Item/UserData/InventorySetupUserData/leon_intro_skip_items_lmdf.user"
     write_file(
-        m2 / "natives/stm/leveldesign/item/userdata/inventorysetupuserdata/leon_intro_skip_items.user.3",
+        m2 / "natives/stm/leveldesign/item/userdata/inventorysetupuserdata/chap1_10_inventorysetupuserdata.user.3",
         build_leon_items_user(),
-    )
-    write_file(
-        m2 / "natives/stm/leveldesign/item/userdata/inventorysetupuserdata/leon_intro_skip_items_lmdf.user.3",
-        build_leon_items_lmdf_user(),
-    )
-    write_file(
-        m2 / "natives/stm/leveldesign/chapter/chap1_10/leon_intro_skip_level.scn.21",
-        build_level_scn(
-            chara_id="cp_A000",
-            start_item_user=leon_items_rel,
-            lmode_item_user=leon_items_lmdf_rel,
-            chapter_count_user="LevelDesign/Chapter/Chap1_10/UserData/Chap1_10_LevelChapterCountUserData.user",
-            levelflow_folder="LeonIntroSkip_LevelFlow",
-            levelflow_path="leveldesign/chapter/chap1_10/leon_intro_skip_levelflow.scn",
-            guid_tag="leon_level",
-        ),
-    )
-    write_file(
-        m2 / "natives/stm/leveldesign/chapter/chap1_10/leon_intro_skip_levelflow.scn.21",
-        build_levelflow_scn(
-            main_folder_name="Chap1_10_Main",
-            main_scene_path="leveldesign/chapter/chap1_10/leon_intro_skip_main.scn",
-        ),
-    )
-    write_file(
-        m2 / "natives/stm/leveldesign/chapter/chap1_10/leon_intro_skip_main.scn.21",
-        build_skip_main_scn(
-            main_name="Chap1_10_Main",
-            fsm_main="LevelDesign/Chapter/Chap1_10/LevelFlow/FSM/Chap1_10_Main.fsmv2",
-            state0_folder="Chap1_10_Main_0",
-            state1_folder="Chap1_10_Main_20",
-            target_level_id="lp110_000",
-            wait_seconds=0.25,
-            guid_tag="leon_main",
-        ),
     )
 
     # -------------------------------------------------------------------------
