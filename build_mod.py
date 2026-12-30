@@ -169,7 +169,7 @@ class RSZBuilder:
             self._w_f32(float(val))
         elif ftype in ("String", "Resource"):
             self._w_str(str(val))
-        elif ftype == "Guid":
+        elif ftype in ("Guid", "GameObjectRef"):
             self._w_guid(bytes(val))
         elif ftype in ("Vec3", "Quaternion"):
             self._w_vec3_padded(*val)
@@ -949,6 +949,362 @@ def build_skip_main_scn(
     )
 
 
+def build_chap3_06_compat_main_scn() -> bytes:
+    """Build Chap3_06_Main.scn.21 with identical vanilla GameObjects under both
+    Chap3_06_Main_0 (new/vanilla saves) and Chap3_06_Main_100 (legacy v1.0.0/v1.0.1 saves).
+    """
+    fsm_main = "LevelDesign/Chapter/Chap3_06/LevelFlow/FSM/Chap3_06_Main.fsmv2"
+    fsm_unique = "GameAssets/LevelFlow/Template/FSM/Simple_Chap3_06_Unique_00.fsmv2"
+    fsm_obj = "GameAssets/LevelFlow/Template/FSM/Simple_Objective.fsmv2"
+    fsm_pause = "GameAssets/LevelFlow/Template/FSM/Simple_PauseLockUpdate.fsmv2"
+    fsm_state = "GameAssets/LevelFlow/Template/FSM/Simple_GameObjectStateChange.fsmv2"
+
+    rsz = RSZBuilder()
+
+    def chap3_06_tr_vals() -> dict:
+        return {
+            "Position": (0.0, 0.0, 0.0, 0.0),
+            "Rotation": (0.0, 0.0, 0.0, 1.0),
+            "Scale": (1.0, 1.0, 1.0, 0.0),
+            "ParentJoint": "",
+            "SameJointsConstraint": False,
+            "AbsoluteScaling": False,
+            "JointSegmentScale": False,
+            "JointFastLockScene": False,
+            "FrameSkip": 0,
+        }
+
+    # GO[0]: Chap3_06_Main
+    m_go = rsz.add_instance("via.GameObject", {
+        "Name": "Chap3_06_Main",
+        "Tag": "",
+        "UpdateSelf": True,
+        "DrawSelf": True,
+        "TimeScale": -1.0,
+    })
+    m_tr = rsz.add_instance("via.Transform", chap3_06_tr_vals())
+    m_ctrl = rsz.add_instance("app.LevelFlowController", {
+        "Enabled": True,
+        "_IsOneSideLModeOnly": False,
+    })
+    m_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+        "Enabled": True,
+        "Resource": fsm_main,
+        "DynamicReference": False,
+        "ReferenceTreeReleaseTime": 0,
+        "DebugGuid": b"\x00" * 16,
+        "AttachedTool": False,
+        "OwnerExecLine": 0,
+    })
+    m_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+        "Enabled": True,
+        "Trees": [m_core],
+        "UserVariables": "",
+        "ExecLine": 1,
+        "ExecGroup": 0,
+        "PuppetMode": False,
+        "PuppetKeepActivation": False,
+        "DevelopOwnerGameObject": 0,
+    })
+    m_go_oid = rsz.add_object_ref(m_go)
+    rsz.add_object_ref(m_tr)
+    rsz.add_object_ref(m_ctrl)
+    rsz.add_object_ref(m_bt)
+
+    game_objects = [(bytes.fromhex("a8c2a43731ae814a84b8dc21a203a763"), m_go_oid, -1, 3, 0)]
+    folders = []
+
+    def add_chap3_06_state_gos(folder_oid: int, guids: tuple[bytes, bytes, bytes, bytes]) -> None:
+        # 1. Simple_Chap3_06_Unique_00
+        u_go = rsz.add_instance("via.GameObject", {
+            "Name": "Simple_Chap3_06_Unique_00",
+            "Tag": "Level",
+            "UpdateSelf": False,
+            "DrawSelf": True,
+            "TimeScale": -1.0,
+        })
+        u_tr = rsz.add_instance("via.Transform", chap3_06_tr_vals())
+        u_mo = rsz.add_instance("app.LevelFlowManagedObject", {
+            "Enabled": True,
+            "_LevelFlowEndType": 0,
+            "_EndNo": 0,
+        })
+        u_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+            "Enabled": True,
+            "Resource": fsm_unique,
+            "DynamicReference": False,
+            "ReferenceTreeReleaseTime": 0,
+            "DebugGuid": b"\x00" * 16,
+            "AttachedTool": False,
+            "OwnerExecLine": 0,
+        })
+        u_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+            "Enabled": True,
+            "Trees": [u_core],
+            "UserVariables": "",
+            "ExecLine": 0,
+            "ExecGroup": 0,
+            "PuppetMode": False,
+            "PuppetKeepActivation": False,
+            "DevelopOwnerGameObject": 0,
+        })
+        u_dlg_id = rsz.add_instance("app.GuiDialogBoxID", {"_Name": "ID0198"})
+        u_dlg_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_DialogBoxOpenAction.DialogBoxOpenData", {"_ID": u_dlg_id})
+        u_dlg_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_DialogBoxOpenAction.LevelFlowDialogBoxOpenActionParam", {
+            "Enabled": True,
+            "_ParamArray": [u_dlg_data],
+        })
+        u_save_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_SaveMenuOpenAction.SaveMenuOpenData", {
+            "_PlaceIDStr": "Place_0401",
+            "_ThumbnailIDStr": "Thumb_1_0305_01",
+        })
+        u_save_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_SaveMenuOpenAction.LevelFlowSaveMenuOpenActionParam", {
+            "Enabled": True,
+            "_ParamArray": [u_save_data],
+        })
+        u_fade_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_EventFadeAction.EventFadeData", {
+            "_FadeType": 0,
+            "_FadeTime": 0.0,
+            "_FadeColor": 0,
+        })
+        u_fade_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_EventFadeAction.LevelFlowEventFadeActionParam", {
+            "Enabled": True,
+            "_ParamArray": [u_fade_data],
+        })
+        u_pnh = rsz.add_instance("app.NameHash", {"_Hash": 0x81F16F39})
+        u_pdata = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ProgressAction.ProgressData", {
+            "_IsFlowSelf": True,
+            "_FlowNameHash": u_pnh,
+        })
+        u_pparam = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ProgressAction.LevelFlowProgressActionParam", {
+            "Enabled": True,
+            "_ParamArray": [u_pdata],
+        })
+        u_cnh = rsz.add_instance("app.NameHash", {"_Hash": 4251677296})
+        u_cdata = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_CountCheck.CountData", {
+            "_KeyHash": u_cnh,
+            "_CheckCount": 1,
+            "_CheckType": 3,
+        })
+        u_cparam = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_CountCheck.LevelFlowCountCheckParam", {
+            "Enabled": True,
+            "_ParamArray": [u_cdata],
+        })
+        u_anh = rsz.add_instance("app.NameHash", {"_Hash": 4251677296})
+        u_adata = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_AddCountAction.AddCountData", {
+            "_KeyHash": u_anh,
+            "_AddCount": 1,
+        })
+        u_aparam = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_AddCountAction.LevelFlowAddCountActionParam", {
+            "Enabled": True,
+            "_ParamArray": [u_adata],
+        })
+        u_jdata = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameJumpAction.GameJumpData", {
+            "_LevelIDStr": "Invalid",
+            "_IsOverride": False,
+            "_JumpName": "",
+        })
+        u_jparam = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameJumpAction.LevelFlowGameJumpActionParam", {
+            "Enabled": True,
+            "_ParamArray": [u_jdata],
+        })
+        u_go_oid = rsz.add_object_ref(u_go)
+        rsz.add_object_ref(u_tr)
+        rsz.add_object_ref(u_mo)
+        rsz.add_object_ref(u_bt)
+        rsz.add_object_ref(u_dlg_param)
+        rsz.add_object_ref(u_save_param)
+        rsz.add_object_ref(u_fade_param)
+        rsz.add_object_ref(u_pparam)
+        rsz.add_object_ref(u_cparam)
+        rsz.add_object_ref(u_aparam)
+        rsz.add_object_ref(u_jparam)
+        game_objects.append((guids[0], u_go_oid, folder_oid, 10, 1))
+
+        # 2. Simple_Objective
+        o_go = rsz.add_instance("via.GameObject", {
+            "Name": "Simple_Objective",
+            "Tag": "Level",
+            "UpdateSelf": False,
+            "DrawSelf": True,
+            "TimeScale": -1.0,
+        })
+        o_tr = rsz.add_instance("via.Transform", chap3_06_tr_vals())
+        o_mo = rsz.add_instance("app.LevelFlowManagedObject", {
+            "Enabled": True,
+            "_LevelFlowEndType": 0,
+            "_EndNo": 0,
+        })
+        o_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+            "Enabled": True,
+            "Resource": fsm_obj,
+            "DynamicReference": False,
+            "ReferenceTreeReleaseTime": 0,
+            "DebugGuid": b"\x00" * 16,
+            "AttachedTool": False,
+            "OwnerExecLine": 0,
+        })
+        o_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+            "Enabled": True,
+            "Trees": [o_core],
+            "UserVariables": "",
+            "ExecLine": 0,
+            "ExecGroup": 0,
+            "PuppetMode": False,
+            "PuppetKeepActivation": False,
+            "DevelopOwnerGameObject": 0,
+        })
+        o_req = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ObjectiveAction.ObjectiveData.RequestData", {
+            "_ObjectiveID": "Ob_306_010",
+            "_Type": 0,
+            "_IsSilent": True,
+            "_IsMapOpen": False,
+        })
+        o_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ObjectiveAction.ObjectiveData", {
+            "_RequestList": [o_req],
+        })
+        o_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_ObjectiveAction.LevelFlowObjectiveActionParam", {
+            "Enabled": True,
+            "_ParamArray": [o_data],
+        })
+        o_go_oid = rsz.add_object_ref(o_go)
+        rsz.add_object_ref(o_tr)
+        rsz.add_object_ref(o_mo)
+        rsz.add_object_ref(o_bt)
+        rsz.add_object_ref(o_param)
+        game_objects.append((guids[1], o_go_oid, folder_oid, 4, 2))
+
+        # 3. Simple_PauseLockUpdate
+        p_go = rsz.add_instance("via.GameObject", {
+            "Name": "Simple_PauseLockUpdate",
+            "Tag": "",
+            "UpdateSelf": False,
+            "DrawSelf": True,
+            "TimeScale": -1.0,
+        })
+        p_tr = rsz.add_instance("via.Transform", chap3_06_tr_vals())
+        p_mo = rsz.add_instance("app.LevelFlowManagedObject", {
+            "Enabled": True,
+            "_LevelFlowEndType": 0,
+            "_EndNo": 0,
+        })
+        p_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+            "Enabled": True,
+            "Resource": fsm_pause,
+            "DynamicReference": False,
+            "ReferenceTreeReleaseTime": 0,
+            "DebugGuid": b"\x00" * 16,
+            "AttachedTool": False,
+            "OwnerExecLine": 0,
+        })
+        p_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+            "Enabled": True,
+            "Trees": [p_core],
+            "UserVariables": "",
+            "ExecLine": 0,
+            "ExecGroup": 0,
+            "PuppetMode": False,
+            "PuppetKeepActivation": False,
+            "DevelopOwnerGameObject": 0,
+        })
+        p_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_PauseLockUpdateAction.PauseLockUpdateData", {})
+        p_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_PauseLockUpdateAction.LevelFlowPauseLockUpdateActionParam", {
+            "Enabled": True,
+            "_ParamArray": [p_data],
+        })
+        p_go_oid = rsz.add_object_ref(p_go)
+        rsz.add_object_ref(p_tr)
+        rsz.add_object_ref(p_mo)
+        rsz.add_object_ref(p_bt)
+        rsz.add_object_ref(p_param)
+        game_objects.append((guids[2], p_go_oid, folder_oid, 4, 3))
+
+        # 4. Simple_GameObjectStateChange
+        s_go = rsz.add_instance("via.GameObject", {
+            "Name": "Simple_GameObjectStateChange",
+            "Tag": "Level",
+            "UpdateSelf": False,
+            "DrawSelf": True,
+            "TimeScale": -1.0,
+        })
+        s_tr = rsz.add_instance("via.Transform", chap3_06_tr_vals())
+        s_mo = rsz.add_instance("app.LevelFlowManagedObject", {
+            "Enabled": True,
+            "_LevelFlowEndType": 0,
+            "_EndNo": 0,
+        })
+        s_core = rsz.add_instance("via.behaviortree.BehaviorTree.CoreHandle", {
+            "Enabled": True,
+            "Resource": fsm_state,
+            "DynamicReference": False,
+            "ReferenceTreeReleaseTime": 0,
+            "DebugGuid": b"\x00" * 16,
+            "AttachedTool": False,
+            "OwnerExecLine": 0,
+        })
+        s_bt = rsz.add_instance("via.behaviortree.BehaviorTree", {
+            "Enabled": True,
+            "Trees": [s_core],
+            "UserVariables": "",
+            "ExecLine": 0,
+            "ExecGroup": 0,
+            "PuppetMode": False,
+            "PuppetKeepActivation": False,
+            "DevelopOwnerGameObject": 0,
+        })
+        s_target = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameObjectStateChangeAction.GameObjectStateChangeData.TargetParam", {
+            "_TargetObject": bytes.fromhex("d5d9427b806425489aba0aedd9aa8636"),
+            "_IsUpdateSelf": True,
+            "_IsDrawSelf": False,
+        })
+        s_data = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameObjectStateChangeAction.GameObjectStateChangeData", {
+            "_TargetList": [s_target],
+        })
+        s_param = rsz.add_instance("app.LevelFlowBehaviorTreeAction_FSM_GameObjectStateChangeAction.LevelFlowGameObjectStateChangeActionParam", {
+            "Enabled": True,
+            "_ParamArray": [s_data],
+        })
+        s_go_oid = rsz.add_object_ref(s_go)
+        rsz.add_object_ref(s_tr)
+        rsz.add_object_ref(s_mo)
+        rsz.add_object_ref(s_bt)
+        rsz.add_object_ref(s_param)
+        game_objects.append((guids[3], s_go_oid, folder_oid, 4, 4))
+
+    f0_oid = add_folder(rsz, "Chap3_06_Main_0", "", startup=True)
+    folders.append((f0_oid, -1))
+    add_chap3_06_state_gos(f0_oid, (
+        bytes.fromhex("51a233b9b72d8647a35830ad1a3f2479"),
+        bytes.fromhex("0bd703f1c3fb184c868bcf10a6a29bbb"),
+        bytes.fromhex("de7b96aeb0a70c459ed5f60aeb94b3d8"),
+        bytes.fromhex("99e5d7755b94214389e8fd94d6bfb5ee"),
+    ))
+
+    f1_oid = add_folder(rsz, "Chap3_06_Main_100", "", startup=True)
+    folders.append((f1_oid, -1))
+    add_chap3_06_state_gos(f1_oid, (
+        det_guid("chap3_06_compat.100.unique"),
+        det_guid("chap3_06_compat.100.objective"),
+        det_guid("chap3_06_compat.100.pause"),
+        det_guid("chap3_06_compat.100.state"),
+    ))
+
+    return build_scn(
+        game_objects=game_objects,
+        folders=folders,
+        resources=[fsm_main, fsm_unique, fsm_obj, fsm_pause, fsm_state],
+        prefabs=[
+            "AppSystem/LevelFlow/Prefab/LevelFlowController.pfb",
+            "GameAssets/LevelFlow/Template/Prefab/Simple_Chap3_06_Unique_00.pfb",
+            "GameAssets/LevelFlow/Template/Prefab/Simple_Objective.pfb",
+            "GameAssets/LevelFlow/Template/Prefab/Simple_PauseLockUpdate.pfb",
+            "GameAssets/LevelFlow/Template/Prefab/Simple_GameObjectStateChange.pfb",
+        ],
+        userdata_refs=[],
+        rsz=rsz,
+    )
+
+
 def write_file(path: Path, data: bytes | str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, str):
@@ -1060,6 +1416,10 @@ def main() -> None:
             wait_seconds=0.25,
             guid_tag="grace_main",
         ),
+    )
+    write_file(
+        m1 / "natives/stm/leveldesign/chapter/chap3_06/levelflow/scene/chap3_06_main.scn.21",
+        build_chap3_06_compat_main_scn(),
     )
 
     # -------------------------------------------------------------------------
