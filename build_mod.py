@@ -16,7 +16,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 HOMEPAGE = "https://www.nexusmods.com/games/residentevilrequiem/mods/3570"
 CATEGORY = "!Other > RE Framework"
 ROOT = Path(__file__).resolve().parent
@@ -762,20 +762,27 @@ def build_levelflow_scn(main_folder_name: str, main_scene_path: str) -> bytes:
     )
 
 
-def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str) -> bytes:
-    """2-state LevelFlow using vanilla Chap3_06_Main.fsmv2:
-      State 0 (Chap3_06_Main_0):   Simple_Wait_Progress (waits wait_seconds so StartItemData initializes)
-      State 100 (Chap3_06_Main_100): Simple_GameJump (jumps cleanly to target_level_id)
+def build_skip_main_scn(
+    main_name: str,
+    fsm_main: str,
+    state0_folder: str,
+    state1_folder: str,
+    target_level_id: str,
+    wait_seconds: float,
+    guid_tag: str,
+) -> bytes:
+    """2-state LevelFlow using the chapter's own native FSMv2:
+      state0_folder: Simple_Wait_Progress (waits wait_seconds so StartItemData initializes)
+      state1_folder: Simple_GameJump (jumps cleanly to target_level_id)
     """
-    fsm_main = "LevelDesign/Chapter/Chap3_06/LevelFlow/FSM/Chap3_06_Main.fsmv2"
     fsm_wait = "GameAssets/LevelFlow/Template/FSM/Simple_Wait_Progress.fsmv2"
     fsm_jump = "GameAssets/LevelFlow/Template/FSM/Simple_GameJump.fsmv2"
 
     rsz = RSZBuilder()
 
-    # GO[0]: Chap3_06_Main (LevelFlowController + BehaviorTree)
+    # GO[0]: LevelFlowController + BehaviorTree
     m_go = rsz.add_instance("via.GameObject", {
-        "Name": "Chap3_06_Main",
+        "Name": main_name,
         "Tag": "",
         "UpdateSelf": True,
         "DrawSelf": True,
@@ -810,10 +817,10 @@ def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str
     rsz.add_object_ref(m_ctrl)
     rsz.add_object_ref(m_bt)
 
-    # Folder[0]: Chap3_06_Main_0
-    f0_oid = add_folder(rsz, "Chap3_06_Main_0", "", startup=True)
+    # Folder[0]: state 0
+    f0_oid = add_folder(rsz, state0_folder, "", startup=True)
 
-    # GO[1]: Simple_Wait_Progress (child of Chap3_06_Main_0)
+    # GO[1]: Simple_Wait_Progress (child of state0_folder)
     w_go = rsz.add_instance("via.GameObject", {
         "Name": "Simple_Wait_Progress",
         "Tag": "Level",
@@ -870,10 +877,10 @@ def build_skip_main_scn(target_level_id: str, wait_seconds: float, guid_tag: str
     rsz.add_object_ref(w_param)
     rsz.add_object_ref(w_pparam)
 
-    # Folder[1]: Chap3_06_Main_100
-    f1_oid = add_folder(rsz, "Chap3_06_Main_100", "", startup=True)
+    # Folder[1]: state 1
+    f1_oid = add_folder(rsz, state1_folder, "", startup=True)
 
-    # GO[2]: Simple_GameJump (child of Chap3_06_Main_100)
+    # GO[2]: Simple_GameJump (child of state1_folder)
     j_go = rsz.add_instance("via.GameObject", {
         "Name": "Simple_GameJump",
         "Tag": "Level",
@@ -1038,13 +1045,21 @@ def main() -> None:
     write_file(
         m1 / "natives/stm/leveldesign/chapter/chap1_01/grace_intro_skip_levelflow.scn.21",
         build_levelflow_scn(
-            main_folder_name="Chap3_06_Main",
+            main_folder_name="Chap1_01_Main",
             main_scene_path="leveldesign/chapter/chap1_01/grace_intro_skip_main.scn",
         ),
     )
     write_file(
         m1 / "natives/stm/leveldesign/chapter/chap1_01/grace_intro_skip_main.scn.21",
-        build_skip_main_scn(target_level_id="lp101_100", wait_seconds=0.25, guid_tag="grace_main"),
+        build_skip_main_scn(
+            main_name="Chap1_01_Main",
+            fsm_main="LevelDesign/Chapter/Chap1_01/LevelFlow/FSM/Chap1_01_Main.fsmv2",
+            state0_folder="Chap1_01_Main_0",
+            state1_folder="Chap1_01_Main_50",
+            target_level_id="lp101_100",
+            wait_seconds=0.25,
+            guid_tag="grace_main",
+        ),
     )
 
     # -------------------------------------------------------------------------
@@ -1104,13 +1119,21 @@ def main() -> None:
     write_file(
         m2 / "natives/stm/leveldesign/chapter/chap1_10/leon_intro_skip_levelflow.scn.21",
         build_levelflow_scn(
-            main_folder_name="Chap3_06_Main",
+            main_folder_name="Chap1_10_Main",
             main_scene_path="leveldesign/chapter/chap1_10/leon_intro_skip_main.scn",
         ),
     )
     write_file(
         m2 / "natives/stm/leveldesign/chapter/chap1_10/leon_intro_skip_main.scn.21",
-        build_skip_main_scn(target_level_id="lp110_000", wait_seconds=0.25, guid_tag="leon_main"),
+        build_skip_main_scn(
+            main_name="Chap1_10_Main",
+            fsm_main="LevelDesign/Chapter/Chap1_10/LevelFlow/FSM/Chap1_10_Main.fsmv2",
+            state0_folder="Chap1_10_Main_0",
+            state1_folder="Chap1_10_Main_20",
+            target_level_id="lp110_000",
+            wait_seconds=0.25,
+            guid_tag="leon_main",
+        ),
     )
 
     # -------------------------------------------------------------------------
